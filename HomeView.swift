@@ -4,71 +4,119 @@ import CoreData
 
 class HomeViewController: UIViewController, UICollectionViewDataSource {
 
-    @IBOutlet weak var txtName: UITextField!
-    @IBOutlet weak var txtEnrollment: UITextField!
-    @IBOutlet weak var txtEmail: UITextField!
-    @IBOutlet weak var segCourse: UISegmentedControl!
-    @IBOutlet weak var sliderMarks: UISlider!
-    @IBOutlet weak var lblMarks: UILabel!
-    @IBOutlet weak var switchStatus: UISwitch!
-    @IBOutlet weak var collectionView: UICollectionView!
+    @IBOutlet weak var collectionview: UICollectionView!
+    @IBOutlet weak var switchstatus: UISwitch!
+    @IBOutlet weak var markslabel: UILabel!
+    @IBOutlet weak var markslider: UISlider!
+    @IBOutlet weak var txtname: UITextField!
+    @IBOutlet weak var txten: UITextField!
+    @IBOutlet weak var txtemail: UITextField!
+    @IBOutlet weak var segcourse: UISegmentedControl!
 
-    var students: [Student] = []
-    let context = (UIApplication.shared.delegate as! AppDelegate).persistentContainer.viewContext
+    var student: [Student] = []
+    var context: NSManagedObjectContext!
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        collectionView.dataSource = self
-        fetchStudents()
+
+        context = (UIApplication.shared.delegate as! AppDelegate).persistentContainer.viewContext
+
+        collectionview.dataSource = self
+
+        // SLIDER SETTINGS
+        markslider.minimumValue = 0
+        markslider.maximumValue = 100
+        markslider.value = 0
+
+        markslabel.text = "Marks: 0"
+
+        fetchstudent()
     }
 
-    @IBAction func marksChanged(_ sender: UISlider) {
-        lblMarks.text = "\(Int(sender.value))"
+    // MARKS SLIDER
+    @IBAction func markchanged(_ sender: UISlider) {
+
+        let marks = Int(sender.value)
+        markslabel.text = "Marks: \(marks)"
     }
 
-    // SAVE
-    @IBAction func addStudent(_ sender: UIButton) {
+    // ADD STUDENT
+    @IBAction func addstudent(_ sender: Any) {
 
-        let s = Student(context: context)
+        let s = NSEntityDescription.insertNewObject(
+            forEntityName: "Student",
+            into: context
+        ) as! Student
 
-        s.name = txtName.text
-        s.enrollment = txtEnrollment.text
-        s.email = txtEmail.text
-        s.course = segCourse.titleForSegment(at: segCourse.selectedSegmentIndex)
-        s.marks = Int32(sliderMarks.value)
-        s.status = switchStatus.isOn
+        s.name = txtname.text
+        s.enrollment = txten.text
+        s.email = txtemail.text
 
-        try? context.save()
+        s.course = segcourse.titleForSegment(
+            at: segcourse.selectedSegmentIndex
+        )
 
-        fetchStudents()
+        s.marks = Int32(markslider.value)
+        s.status = switchstatus.isOn
+
+        do {
+            try context.save()
+            fetchstudent()
+
+            txtname.text = ""
+            txten.text = ""
+            txtemail.text = ""
+
+            markslider.value = 0
+            markslabel.text = "Marks: 0"
+
+        } catch {
+            print(error)
+        }
     }
 
-    // FETCH
-    func fetchStudents() {
-        let request: NSFetchRequest<Student> = Student.fetchRequest()
-        students = (try? context.fetch(request)) ?? []
-        collectionView.reloadData()
+    // FETCH STUDENT
+    func fetchstudent() {
+
+        let request = NSFetchRequest<Student>(entityName: "Student")
+
+        do {
+            student = try context.fetch(request)
+            collectionview.reloadData()
+
+        } catch {
+            print(error)
+        }
     }
 
-    // COLLECTION VIEW
+    // NUMBER OF CELLS
     func collectionView(_ collectionView: UICollectionView,
                         numberOfItemsInSection section: Int) -> Int {
-        return students.count
+
+        return student.count
     }
 
+    // DISPLAY STUDENT
     func collectionView(_ collectionView: UICollectionView,
                         cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
 
         let cell = collectionView.dequeueReusableCell(
-            withReuseIdentifier: "cell", for: indexPath)
+            withReuseIdentifier: "cell",
+            for: indexPath
+        )
 
-        let s = students[indexPath.row]
+        let s = student[indexPath.row]
 
-        let label = UILabel(frame: CGRect(x: 5, y: 5, width: 180, height: 100))
+        cell.contentView.subviews.forEach {
+            $0.removeFromSuperview()
+        }
+
+        let label = UILabel(frame: CGRect(x: 5, y: 5, width: 180, height: 120))
+
         label.numberOfLines = 0
-        label.text = "\(s.name ?? "")\n\(s.enrollment ?? "")\n\(s.course ?? "")\nMarks: \(s.marks)"
 
-        cell.contentView.subviews.forEach { $0.removeFromSuperview() }
+        label.text = "Name: \(s.name ?? "")\nEnrollment: \(s.enrollment ?? "")\nEmail: \(s.email ?? "")\nCourse: \(s.course ?? "")\nMarks: \(s.marks)\nStatus: \(s.status ? "Active" : "Inactive")"
+
         cell.contentView.addSubview(label)
 
         return cell

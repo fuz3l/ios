@@ -2,7 +2,7 @@
 import UIKit
 import CoreData
 
-class HomeViewController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate, UISearchBarDelegate {
+class HomeViewController: UIViewController, UICollectionViewDataSource, UICollectionViewDelegate {
 
     @IBOutlet weak var txtName: UITextField!
     @IBOutlet weak var txtEnrollment: UITextField!
@@ -12,10 +12,8 @@ class HomeViewController: UIViewController, UICollectionViewDataSource, UICollec
     @IBOutlet weak var lblMarks: UILabel!
     @IBOutlet weak var switchStatus: UISwitch!
     @IBOutlet weak var collectionView: UICollectionView!
-    @IBOutlet weak var searchBar: UISearchBar!
 
     var students: [Student] = []
-    var filteredStudents: [Student] = []
     var context: NSManagedObjectContext!
 
     override func viewDidLoad() {
@@ -26,7 +24,6 @@ class HomeViewController: UIViewController, UICollectionViewDataSource, UICollec
 
         collectionView.dataSource = self
         collectionView.delegate = self
-        searchBar.delegate = self
 
         fetchStudents()
     }
@@ -84,7 +81,6 @@ class HomeViewController: UIViewController, UICollectionViewDataSource, UICollec
 
         do {
             students = try context.fetch(request)
-            filteredStudents = students
             collectionView.reloadData()
 
         } catch {
@@ -95,7 +91,7 @@ class HomeViewController: UIViewController, UICollectionViewDataSource, UICollec
     // COLLECTION VIEW
     func collectionView(_ collectionView: UICollectionView,
                         numberOfItemsInSection section: Int) -> Int {
-        return filteredStudents.count
+        return students.count
     }
 
     func collectionView(_ collectionView: UICollectionView,
@@ -106,10 +102,14 @@ class HomeViewController: UIViewController, UICollectionViewDataSource, UICollec
             for: indexPath
         )
 
-        let student = filteredStudents[indexPath.row]
+        let student = students[indexPath.row]
 
         cell.contentView.backgroundColor = UIColor.lightGray
         cell.contentView.layer.cornerRadius = 8
+
+        cell.contentView.subviews.forEach {
+            $0.removeFromSuperview()
+        }
 
         let label = UILabel(frame: CGRect(x: 10, y: 10, width: 180, height: 100))
         label.numberOfLines = 0
@@ -121,43 +121,24 @@ class HomeViewController: UIViewController, UICollectionViewDataSource, UICollec
         Marks: \(student.marks)
         """
 
-        cell.contentView.subviews.forEach { $0.removeFromSuperview() }
         cell.contentView.addSubview(label)
 
         return cell
     }
 
-    // SEARCH STUDENT
-    func searchBar(_ searchBar: UISearchBar,
-                   textDidChange searchText: String) {
-
-        if searchText.isEmpty {
-            filteredStudents = students
-        } else {
-            filteredStudents = students.filter {
-                ($0.name ?? "").lowercased().contains(
-                    searchText.lowercased()
-                )
-            }
-        }
-
-        collectionView.reloadData()
-    }
-
-    // DELETE STUDENT
+    // DELETE STUDENT ON CELL TAP
     func collectionView(_ collectionView: UICollectionView,
-                        commit editingStyle: UITableViewCell.EditingStyle,
-                        forItemAt indexPath: IndexPath) {
+                        didSelectItemAt indexPath: IndexPath) {
 
-        if editingStyle == .delete {
-            context.delete(filteredStudents[indexPath.row])
+        let student = students[indexPath.row]
 
-            do {
-                try context.save()
-                fetchStudents()
-            } catch {
-                print("Delete Error: \(error)")
-            }
+        context.delete(student)
+
+        do {
+            try context.save()
+            fetchStudents()
+        } catch {
+            print("Delete Error: \(error)")
         }
     }
 }
